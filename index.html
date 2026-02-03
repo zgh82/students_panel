@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>پنل دانشجو</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --primary: #0070C0;
+  --bg: #E6F0FA;  /* آبی روشن Avid */
+  --card: #FFFFFF;
+  --border: #E5E7EB;
+  --text: #111827;
+  --muted: #6b7280;
+  --button-hover: #005A99;
+  --table-row-hover: #D0E4FF;
+}
+
+body.dark {
+  --bg: #1F2937;
+  --card: #111827;
+  --border: #374151;
+  --text: #F3F4F6;
+  --muted: #9CA3AF;
+  --table-row-hover: #005A99;
+}
+
+body {
+  font-family: "Vazirmatn", sans-serif;
+  direction: rtl;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.3s, color 0.3s;
+}
+
+/* ---------- HEADER ---------- */
+header {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 15px 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+header img.logo {
+  height: 40px;
+  border-radius: 5px;
+}
+
+header h1 {
+  font-size: 18px;
+  margin: 0;
+  color: var(--primary);
+}
+
+.header-center {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* ---------- MAIN ---------- */
+.container {
+  max-width: 1100px;
+  margin: 30px auto;
+  padding: 0 20px;
+  display: grid;
+  gap: 28px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+}
+
+/* ---------- CARD HEADER ---------- */
+.card h2 {
+  font-size: 16px;
+  margin: 0;
+  color: var(--primary);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card h2 span {
+  transition: transform 0.35s ease;
+}
+
+/* ---------- DEFAULT COLLAPSE ---------- */
+.card-content {
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    max-height 1s ease,
+    opacity 0.6s ease,
+    transform 0.6s ease;
+}
+
+.card.open .card-content {
+  max-height: 1000px;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.card.open h2 span {
+  transform: rotate(180deg);
+}
+
+/* ---------- SPECIAL SOFT COLLAPSE FOR SCHEDULE ---------- */
+.schedule-card .card-content {
+  transition:
+    max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.35s ease,
+    transform 0.35s ease;
+}
+
+/* ---------- FORM ---------- */
+input {
+  width: 100%;
+  padding: 8px 10px;
+  margin-top: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+
+button {
+  cursor: pointer;
+  background: var(--primary);
+  color: white;
+  border: none;
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin-top: 10px;
+}
+
+button:hover {
+  background: var(--button-hover);
+}
+
+/* ---------- TABLE ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+
+th, td {
+  border: 1px solid var(--border);
+  padding: 8px;
+  text-align: center;
+}
+
+th {
+  background: var(--border);
+}
+
+tr:hover {
+  background: var(--table-row-hover);
+}
+
+/* ---------- FOOTER ---------- */
+footer {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 40px 0 20px;
+}
+
+footer .avid {
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+/* کارت بسته به صورت پیش‌فرض */
+.card.collapsed .card-content {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* کارت باز */
+.card.open .card-content {
+  max-height: 500px; /* عدد امن، اسکرول‌هیت با JS تنظیم میشه */
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="header-left">
+    <img src="logo.png" alt="لوگوی دانشگاه" class="logo">
+    <h1>پنل دانشجو</h1>
+  </div>
+
+  <span class="header-center">
+    دکتر راحمی | دانشکده‌ی مهندسی برق دانشگاه علم و صنعت
+  </span>
+
+  <button id="darkToggle">🌓 حالت تاریک</button>
+</header>
+<div class="container">
+
+  <!-- ---------- کارت ۱: درخواست ملاقات ---------- -->
+  <div class="card">
+    <h2 onclick="toggleCard(this)">📝 درخواست نوبت ملاقات <span>▼</span></h2>
+    <div class="card-content">
+
+      <input id="student_name"
+             placeholder="نام و نام خانوادگی">
+
+      <input id="topic" placeholder="موضوع گفتگو">
+
+      <label>زمان شروع</label>
+      <input type="time" id="start_time">
+
+      <label>زمان پایان</label>
+      <input type="time" id="end_time">
+
+      <button onclick="submitAppointment()">ثبت درخواست</button>
+
+      <p id="msg"></p>
+
+    </div>
+  </div>
+
+  <!-- ---------- کارت ۲: وضعیت درخواست‌ها ---------- -->
+  <div class="card">
+    <h2 onclick="toggleCard(this)">📌 وضعیت درخواست‌ها <span>▼</span></h2>
+    <div class="card-content">
+      <table id="myAppointments">
+        <tr>
+          <th>موضوع</th>
+          <th>زمان</th>
+          <th>وضعیت</th>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ---------- کارت ۳: برنامه هفتگی استاد ---------- -->
+  <div class="card schedule-card">
+  <h2 onclick="toggleSchedule(this)">📅 برنامه هفتگی استاد <span>▼</span></h2>
+  <div class="card-content">
+    <div id="schedule">در حال بارگذاری...</div>
+  </div>
+</div>
+
+
+</div>
+
+  </div>
+
+  
+
+</div>
+<footer>
+  <div>سامانه مدیریت ملاقات دانشجویان — نسخه آزمایشی</div>
+  <div class="avid">
+    Designed & Developed by <strong><a href="#" id="avidLink">Avid</a></strong>
+  </div>
+</footer>
+
+<script>
+const SUPABASE_URL = "https://pslwwqvdjtrxzdzbjgtv.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_yo9rsKKJA3g6Ji5XQ2B6tg_9XbDlp-_";
+const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const darkToggle = document.getElementById("darkToggle");
+
+darkToggle.onclick = () => {
+  document.body.classList.toggle("dark");
+
+  // تغییر متن دکمه بر اساس حالت
+  if(document.body.classList.contains("dark")){
+    darkToggle.textContent = "🌞 حالت روشن";
+  } else {
+    darkToggle.textContent = "🌓 حالت تاریک";
+  }
+};
+
+// ---------- کارت های معمولی با انیمیشن نرم ----------
+function toggleCard(header){
+  const card = header.parentElement;
+  const content = card.querySelector(".card-content");
+
+  if(card.classList.contains("open")){
+    card.classList.remove("open");
+    content.style.maxHeight = "0";
+  } else {
+    card.classList.add("open");
+    setTimeout(() => {
+      content.style.maxHeight = content.scrollHeight + "px";
+    }, 30); // micro-delay برای smooth
+  }
+}
+
+/* فقط برای برنامه هفتگی */
+function toggleSchedule(header) {
+  const card = header.parentElement;
+  const content = card.querySelector(".card-content");
+
+  if (card.classList.contains("open")) {
+    // بسته شدن
+    content.style.maxHeight = content.scrollHeight + "px"; // ابتدا ارتفاع واقعی
+    requestAnimationFrame(() => {
+      content.style.transition = "max-height 0.8s ease, opacity 0.6s ease, transform 0.6s ease";
+      content.style.maxHeight = "0"; // سپس کم کن
+      content.style.opacity = "0";
+      content.style.transform = "translateY(-6px)";
+    });
+    card.classList.remove("open");
+  } else {
+    // باز شدن
+    content.style.transition = "none";   // reset
+    content.style.maxHeight = "0";
+    content.style.opacity = "0";
+    content.style.transform = "translateY(-6px)";
+
+    card.classList.add("open");
+
+    requestAnimationFrame(() => {
+      content.style.transition = "max-height 1s ease, opacity 0.6s ease, transform 0.6s ease";
+      content.style.maxHeight = content.scrollHeight + "px"; // ارتفاع واقعی محتوا
+      content.style.opacity = "1";
+      content.style.transform = "translateY(0)";
+    });
+  }
+}
+
+// ---------- بارگذاری برنامه هفتگی استاد ----------
+function normalizeDay(day){
+  return day?.replace(/ي/g,"ی")
+            .replace(/ك/g,"ک")
+            .replace(/\s+/g,"")
+            .replace("سهشنبه","سه‌شنبه")
+            .replace("یکشنبه","یک‌شنبه");
+}
+
+async function loadSchedule() {
+  const { data, error } = await client
+    .from("weekly_schedule")
+    .select("*");
+
+  const container = document.getElementById("schedule");
+  if (error) { 
+    container.innerText = "❌ خطا در دریافت برنامه"; 
+    return; 
+  }
+  if (!data || data.length === 0) { 
+    container.innerText = "⚠️ برنامه‌ای ثبت نشده است"; 
+    return; 
+  }
+
+  const weekOrder = ["شنبه","یک‌شنبه","دوشنبه","سه‌شنبه","چهارشنبه"];
+  const grouped = {};
+  data.forEach(r => {
+    const dayNorm = normalizeDay(r.day);
+    if (!grouped[dayNorm]) grouped[dayNorm] = [];
+    grouped[dayNorm].push(r);
+  });
+
+  container.innerHTML = "";
+  weekOrder.forEach(day => {
+    const dayNorm = normalizeDay(day);
+    if (!grouped[dayNorm]) return;
+    grouped[dayNorm].sort((a,b) => (a.start_time ?? "").localeCompare(b.start_time ?? ""));
+    let html = `<h3>${day}</h3><table>
+      <tr><th>شروع</th><th>پایان</th><th>مکان</th><th>فعالیت</th></tr>`;
+    grouped[dayNorm].forEach(r => {
+      html += `<tr>
+        <td>${(r.start_time ?? "").slice(0,5)}</td>
+        <td>${(r.end_time ?? "").slice(0,5)}</td>
+        <td>${r.location ?? "-"}</td>
+        <td>${r.activity ?? "-"}</td>
+      </tr>`;
+    });
+    html += "</table>";
+    container.innerHTML += html;
+  });
+}
+
+
+
+// ثبت نوبت ملاقات
+// ثبت نوبت ملاقات
+// تابع toast فوری
+function showToast(message, success = true) {
+  let toast = document.getElementById("toast");
+  if(!toast){
+    toast = document.createElement("div");
+    toast.id = "toast";
+    toast.style.position = "fixed";
+    toast.style.bottom = "20px";
+    toast.style.left = "50%";
+    toast.style.transform = "translateX(-50%)";
+    toast.style.padding = "12px 18px";
+    toast.style.borderRadius = "10px";
+    toast.style.color = "white";
+    toast.style.fontWeight = "bold";
+    toast.style.zIndex = 9999;
+    document.body.appendChild(toast);
+  }
+  toast.innerText = message;
+  toast.style.background = success ? "green" : "orange";
+  toast.style.display = "block";
+
+  setTimeout(() => {
+    toast.style.display = "none";
+  }, 2500);
+}
+
+// ---------- ثبت نوبت ملاقات ----------
+async function submitAppointment() {
+  const name  = document.getElementById("student_name").value.trim();
+  const topic = document.getElementById("topic").value.trim();
+  const start = document.getElementById("start_time").value;
+  const end   = document.getElementById("end_time").value;
+  const msgEl = document.getElementById("msg"); // پیام داخل کارت
+
+  // بررسی فیلدهای خالی
+  if (!name || !topic || !start || !end) {
+    msgEl.innerText = "⚠️ لطفاً همه فیلدها را پر کنید";
+    msgEl.style.color = "red";
+    showToast("لطفاً همه فیلدها را پر کنید", false);
+    return;
+  }
+
+  // پیام فوری: اطلاعات دریافت شد
+  msgEl.innerText = "📨 درخواست شما دریافت شد!";
+  msgEl.style.color = "blue";
+  showToast("📨 درخواست شما دریافت شد!", true);
+
+  try {
+    // بررسی درخواست تکراری
+    const { data: existing, error: checkError } = await client
+      .from("appointments")
+      .select("*")
+      .eq("student_name", name)
+      .eq("topic", topic)
+      .eq("start_time", start)
+      .eq("end_time", end);
+
+    if (checkError) throw checkError;
+
+    if (existing && existing.length > 0) {
+      msgEl.innerText = "⚠️ شما قبلاً همین درخواست را ثبت کرده‌اید";
+      msgEl.style.color = "orange";
+      showToast("⚠️ شما قبلاً همین درخواست را ثبت کرده‌اید", false);
+      return;
+    }
+
+    // ثبت درخواست جدید
+    const { error: insertError } = await client
+      .from("appointments")
+      .insert([
+        { student_name: name, topic: topic, start_time: start, end_time: end, status: "pending" }
+      ]);
+
+    if (insertError) throw insertError;
+
+    // پیام نهایی بعد از ثبت موفق و آپدیت جدول
+    msgEl.innerText = "✅ درخواست شما ثبت شد. وضعیت آن را می‌توانید در جدول «وضعیت درخواست‌ها» مشاهده کنید.";
+    msgEl.style.color = "green";
+    showToast("✅ درخواست شما ثبت شد!", true);
+
+   loadAllAppointments();
+ // بروزرسانی جدول وضعیت درخواست‌ها
+
+  } catch (err) {
+    console.error(err);
+    msgEl.innerText = "❌ خطا در ثبت درخواست.";
+    msgEl.style.color = "red";
+    showToast("❌ خطا در ثبت درخواست", false);
+  }
+}
+
+
+// نمایش درخواست‌های دانشجو
+// نمایش درخواست‌های دانشجو (فقط اسم و ساعت)
+async function loadAllAppointments() {
+  try {
+    const { data, error } = await client
+      .from("appointments")
+      .select("id, student_name, topic, start_time, end_time, status")
+      .order("start_time", { ascending: true });
+
+    const table = document.getElementById("myAppointments");
+
+    if (error) throw error;
+
+    // اگر هیچ داده‌ای نیست
+    if (!data || data.length === 0) {
+      table.innerHTML = `
+        <tr>
+          <th>نام دانشجو</th>
+          <th>موضوع</th>
+          <th>زمان</th>
+          <th>وضعیت</th>
+        </tr>
+        <tr><td colspan="4">⚠️ هنوز درخواستی ثبت نشده</td></tr>
+      `;
+      return;
+    }
+
+    const statusMap = {
+      pending: "⏳ در انتظار",
+      approved: "✅ تایید شد",
+      rejected: "❌ رد شد"
+    };
+
+    // هدر جدول
+    table.innerHTML = `
+      <tr>
+        <th>نام دانشجو</th>
+        <th>موضوع</th>
+        <th>زمان</th>
+        <th>وضعیت</th>
+      </tr>
+    `;
+
+    data.forEach(a => {
+      let start = a.start_time?.slice(0,5) ?? "-";
+      let end   = a.end_time?.slice(0,5) ?? "-";
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${a.student_name}</td>
+        <td>${a.topic ?? "-"}</td>
+        <td>${start} - ${end}</td>
+        <td>${statusMap[a.status] || "-"}</td>
+      `;
+      table.appendChild(tr);
+    });
+
+  } catch(err) {
+    console.error(err);
+    const table = document.getElementById("myAppointments");
+    table.innerHTML = `<tr><td colspan="4" style="color:red;">❌ خطا در دریافت درخواست‌ها</td></tr>`;
+  }
+}
+
+
+// اجرای اولیه و آپدیت هر ۵ ثانیه
+loadAllAppointments();
+setInterval(() => {
+  if (!isProfessorTyping) {
+    loadAllAppointments();
+  }
+}, 5000);
+
+
+// فراخوانی اولیه
+loadSchedule();
+
+</script>
+
+
+</body>
+</html>
+
